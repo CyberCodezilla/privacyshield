@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="100%" height="100%">
+  <defs>
+    <linearGradient id="shieldBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#041712"/>
+      <stop offset="50%" stop-color="#051f18"/>
+      <stop offset="100%" stop-color="#02141c"/>
+    </linearGradient>
+    <linearGradient id="shieldFill" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.2"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer Rounded Cyber Shield Container matching .logo-shield -->
+  <rect x="1" y="1" width="30" height="30" rx="7" fill="url(#shieldBg)" stroke="#10b981" stroke-width="1.3" stroke-opacity="0.9"/>
+  <!-- Official Shield Path -->
+  <g transform="translate(4, 4)">
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="url(#shieldFill)" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12 8v4" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="12" cy="16" r="1.2" fill="#10b981"/>
+  </g>
+</svg>
