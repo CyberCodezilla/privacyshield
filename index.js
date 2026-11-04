@@ -9,6 +9,12 @@
  * - Ultra-Low Server Resource Usage: Server CPU usage remains < 0.05% due to zero backend compute overhead.
  */
 
+try {
+  require('dotenv').config();
+} catch (e) {
+  // dotenv optional
+}
+
 const express = require('express');
 const path = require('path');
 const crypto = require('crypto');
@@ -253,7 +259,7 @@ app.post('/api/ocr-sanitize', (req, res) => {
 });
 
 // Zero-Trust LLM Proxy Passthrough Receipt
-app.post('/api/proxy-test', (req, res) => {
+app.post(['/api/proxy-test', '/v1/chat/completions'], (req, res) => {
   const { prompt, targetApi, selectedLanguage, source } = req.body;
   const lang = selectedLanguage || 'en';
 
@@ -291,6 +297,10 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Privacy Shield Zero-Trust Node.js server running on http://0.0.0.0:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Privacy Shield Zero-Trust Node.js server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+module.exports = app;
