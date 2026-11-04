@@ -715,7 +715,7 @@ export const Playground: React.FC<PlaygroundProps> = ({ onLogCreated }) => {
               {securityBlockedError
                 ? 'Prompt contained high-risk infrastructure credentials or injection attack. Halted before forwarding upstream.'
                 : isZeroKnowledge
-                ? 'Raw PII was sanitized locally inside browser RAM before network transmission. Zero raw PII crossed the wire to Zerops.'
+                ? 'Raw PII was sanitized locally inside browser RAM before network transmission. Zero raw PII crossed the wire to the server.'
                 : 'Raw PII existed exclusively in volatile process memory during request lifecycle. Zero sensitive entities written to PostgreSQL logs.'}
             </p>
           </div>

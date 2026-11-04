@@ -45,7 +45,7 @@ export function generateCompliancePDF(data: CertificateData) {
   doc.text(`Certificate ID: ${data.certificateId}`, 14, 57);
   doc.text(`Generated Date: ${data.timestamp}`, 14, 63);
   doc.text(`Active Security Policy: Profile ${data.activePolicyProfile}`, 14, 69);
-  doc.text(`Deployment Target: Zerops Managed Cloud Platform`, 14, 75);
+  doc.text(`Deployment Target: Universal Cloud / Edge Architecture`, 14, 75);
 
   // 3. Security Score Box
   doc.setFillColor(236, 253, 245); // Emerald-50
@@ -89,7 +89,7 @@ export function generateCompliancePDF(data: CertificateData) {
 
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
-  doc.text("Verified by PrivacyShield Security Engine on Zerops Cloud.", 14, finalY + 22);
+  doc.text("Verified by PrivacyShield Zero-Trust Security Engine.", 14, finalY + 22);
   doc.text("Zero raw PII stored in backend databases or persistent caches.", 14, finalY + 27);
 
   // Save PDF file

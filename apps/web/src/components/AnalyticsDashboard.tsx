@@ -51,7 +51,7 @@ export const AnalyticsDashboard: React.FC = () => {
             <Activity style={{ color: 'var(--primary)' }} />
           </div>
           <div style={{ fontSize: '2rem', fontWeight: 800, color: '#ffffff' }}>{analytics.totalRequests}</div>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Active Zerops Gateway Proxy</span>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Active PrivacyShield Gateway Proxy</span>
         </div>
 
         <div className="glass-panel" style={{ padding: '20px' }}>
@@ -182,7 +182,7 @@ export const AnalyticsDashboard: React.FC = () => {
               SOC 2 Type II
             </div>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              Immutable audit log ledger stored in Zerops PostgreSQL with zero raw PII persistence in log tables.
+              Immutable audit log ledger stored in PostgreSQL with zero raw PII persistence in log tables.
             </p>
           </div>
         </div>

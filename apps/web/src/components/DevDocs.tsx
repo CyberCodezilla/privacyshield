@@ -15,7 +15,7 @@ export const DevDocs: React.FC = () => {
 # Drop-in PrivacyShield AI Gateway (Change 1 Line: base_url)
 client = OpenAI(
     api_key="sk-proj-...",  # Your standard OpenAI key
-    base_url="http://localhost:3000/v1"  # Or your Zerops subdomain: https://api-privacyshield.zerops.app/v1
+    base_url="http://localhost:3000/v1"  # Or your deployment URL: https://privacyshield.vercel.app/v1
 )
 
 response = client.chat.completions.create(
@@ -71,7 +71,7 @@ main();
       <div className="glass-panel" style={{ padding: '24px' }}>
         <h2 style={{ fontSize: '1.3rem', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '10px' }}>
           <Code2 style={{ color: 'var(--primary)' }} />
-          Drop-In Developer Integration & Zerops Specs
+          Drop-In Developer Integration & Architecture Specs
         </h2>
         <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
           PrivacyShield acts as a transparent reverse proxy. Enable zero-trust compliance across your microservices by changing only the <code style={{ color: 'var(--primary)', fontFamily: 'var(--font-mono)' }}>baseURL</code>.
@@ -217,11 +217,11 @@ main();
         </div>
       </div>
 
-      {/* Zerops Deployment Footprint */}
+      {/* Deployment Footprint */}
       <div className="glass-panel" style={{ padding: '24px' }}>
         <h3 style={{ fontSize: '1.1rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Layers style={{ color: 'var(--primary)' }} />
-          Zerops Footprint & Service Architecture
+          Service Architecture & Deployment Footprint
         </h3>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
