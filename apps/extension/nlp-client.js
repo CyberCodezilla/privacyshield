@@ -333,7 +333,7 @@
         label: 'ORGANIZATION',
         confidence: 99.4,
         regexList: [
-          /\b(?:Zerops|Zerops\s+AG|Google|Google\s+LLC|Microsoft|Microsoft\s+Corp|Apple|Apple\s+Inc|Amazon|Amazon\s+AWS|Meta|Meta\s+Platforms|OpenAI|Anthropic|GitHub|Slack|Stripe|Twilio|SendGrid|Cloudflare|HDFC\s+Bank|ICICI\s+Bank|State\s+Bank\s+of\s+India|SBI|Axis\s+Bank|JPMorgan\s+Chase|Goldman\s+Sachs|Tata\s+Consultancy\s+Services|TCS|Infosys|Wipro|Reliance\s+Industries)\b/g,
+          /\b(?:Acme|Acme\s+Corp|Google|Google\s+LLC|Microsoft|Microsoft\s+Corp|Apple|Apple\s+Inc|Amazon|Amazon\s+AWS|Meta|Meta\s+Platforms|OpenAI|Anthropic|GitHub|Slack|Stripe|Twilio|SendGrid|Cloudflare|HDFC\s+Bank|ICICI\s+Bank|State\s+Bank\s+of\s+India|SBI|Axis\s+Bank|JPMorgan\s+Chase|Goldman\s+Sachs|Tata\s+Consultancy\s+Services|TCS|Infosys|Wipro|Reliance\s+Industries)\b/g,
           /(?:(?:company|organization|org|employer|vendor|client|bank|firm|agency|institution|provider)\s*[:=\-]?\s*)([A-Z][A-Za-z0-9\s&.\-]{2,40}(?:Inc\.|LLC|Corp\.|Ltd\.|GmbH|AG|Group|Technologies|Bank|Services|Pvt\s*Ltd)?)/gi,
           /\b[A-Z][A-Za-z0-9]+(?:\s+[A-Z][A-Za-z0-9]+)*\s+(?:Inc\.|LLC|Corp\.|Corporation|Ltd\.|Limited|Pvt\s+Ltd|GmbH|AG|SA|Holdings|Technologies|Enterprises|Solutions)\b/g
         ]
