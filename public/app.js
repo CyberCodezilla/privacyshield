@@ -132,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
     hindi: `SYSTEM LOG (HINDI/HINGLISH INCIDENT):\nDatabase connect karte waqt timeout error aa raha hai.\nCredentials used: postgresql://admin:P@ssw0rd123@db.internal:5432/production_db\nUser email: ramesh.sharma@corp.in\nContact phone: +91 98200 12345\nKrupaya server configurations aur SQL query verify karein.`,
     marathi: `SYSTEM LOG (MARATHI/MINGLISH INCIDENT):\nDatabase connection timeout zhala ahe, server configurations tapaasa.\nConfig String: postgresql://admin:SecretPass99@db.internal:5432/finance_db\nDev Email: sunil.patil@enterprise.mr\nContact: +91 98900 54321\nAPI Key: AKIAIOSFODNN7EXAMPLE\nKrupaya connection strings aani permissions check kara.`,
     keys: `-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA3f2dM1k7...EXAMPLEDUMMYKEYDATA...\n-----END RSA PRIVATE KEY-----\nDatabase URI: postgresql://admin:P@ssw0rd123@db.internal:5432/prod\nPAN Card ID: ABCDE1234F\nAadhaar Token: 2894 7513 9040\nExposed Credential: AKIAIOSFODNN7EXAMPLE\nGitHub PAT: ghp_1234567890abcdefghijklmnopqrstuvwxyz`,
-    ner: `INCIDENT ESCALATION REPORT\nAssigned Lead: Rajesh Kumar\nOrganization: Zerops AG\nLocation: 123 Main Street, Mumbai, Maharashtra\nSecondary Verification: Alice Johnson from Microsoft Corp regarding cloud assets in Bangalore.\nIdentity Record: UIDAI Aadhaar 2894 7513 9040, PAN ABCDE1234F\nAPI Credentials: AKIAIOSFODNN7EXAMPLE\nHigh Entropy Token: d3f0a7b1c4e9821a4f5b6c7d8e9f0123`
+    ner: `INCIDENT ESCALATION REPORT\nAssigned Lead: Rajesh Kumar\nOrganization: Acme Corp\nLocation: 123 Main Street, Mumbai, Maharashtra\nSecondary Verification: Alice Johnson from Microsoft Corp regarding cloud assets in Bangalore.\nIdentity Record: UIDAI Aadhaar 2894 7513 9040, PAN ABCDE1234F\nAPI Credentials: AKIAIOSFODNN7EXAMPLE\nHigh Entropy Token: d3f0a7b1c4e9821a4f5b6c7d8e9f0123`
   };
 
   // Tab Navigation
@@ -1099,7 +1099,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const nerCacheBadge = document.getElementById('nerCacheBadge');
 
   const NER_PRESETS = {
-    lead: `The incident escalation was assigned to Rajesh Kumar at Zerops AG office located at 123 Main Street, Mumbai, Maharashtra. Secondary verification was conducted with Alice Johnson from Microsoft Corp regarding customer account in Bangalore.`,
+    lead: `The incident escalation was assigned to Rajesh Kumar at Acme Corp office located at 123 Main Street, Mumbai, Maharashtra. Secondary verification was conducted with Alice Johnson from Microsoft Corp regarding customer account in Bangalore.`,
     contract: `CONFIDENTIAL MASTER SERVICES AGREEMENT:
 This Agreement is entered into between Google LLC, with offices at 1600 Amphitheatre Parkway, Mountain View, California, and Tata Consultancy Services, located at TCS House, Mumbai, Maharashtra. Executive signatories: Sundar Pichai (CEO) and Satya Nadella (Chief Advisor).`,
     multi: `SECURITY AUDIT & ACCESS LOG:
