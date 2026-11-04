@@ -17,6 +17,16 @@ const files = [
   'ort-wasm-simd-threaded.jsep.mjs'
 ];
 
+if (fs.existsSync(srcDir)) {
+  files.forEach(file => {
+    const src = path.join(srcDir, file);
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, path.join(dstDir, file));
+      fs.copyFileSync(src, path.join(extDstDir, file));
+    }
+  });
+}
+
 // Copy Transformers.js vendor files
 const tfSrcDir = path.join(__dirname, 'node_modules', '@xenova', 'transformers', 'dist');
 const tfDstDir = path.join(__dirname, 'public', 'vendor', 'transformers');
