@@ -88,7 +88,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, isBacke
           </button>
         </nav>
 
-        {/* Zerops Environment Status */}
+        {/* Gateway Environment Status */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{
             display: 'flex',
@@ -102,7 +102,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, isBacke
             color: '#6ee7b7'
           }}>
             <Server style={{ width: '14px', height: '14px' }} />
-            <span>Zerops Node.js Gateway:</span>
+            <span>PrivacyShield Gateway:</span>
             <span style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span className="glow-point" style={{ backgroundColor: isBackendHealthy ? 'var(--success)' : 'var(--warning)' }}></span>
               {isBackendHealthy ? 'ONLINE (Port 3000)' : 'CONNECTING...'}

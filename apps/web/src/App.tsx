@@ -79,7 +79,7 @@ export const App: React.FC = () => {
         gap: '12px'
       }}>
         <div>
-          PrivacyShield v1.0.0 • Zero-Trust AI Proxy Gateway & Compliance Dashboard for Zerops
+          PrivacyShield v1.0.0 • Zero-Trust AI Proxy Gateway & Compliance Dashboard
         </div>
         <div style={{ display: 'flex', gap: '16px' }}>
           <span>GDPR Compliant</span>
