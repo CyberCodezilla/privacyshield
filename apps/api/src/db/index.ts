@@ -17,7 +17,7 @@ let isPgAvailable = false;
 const memoryLogs: AuditLogRecord[] = [];
 
 export async function initDatabase(): Promise<void> {
-  const connectionString = process.env.DATABASE_URL || process.env.ZEROPS_POSTGRES_URL;
+  const connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   
   if (connectionString) {
     try {
