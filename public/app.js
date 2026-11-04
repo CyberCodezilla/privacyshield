@@ -1006,21 +1006,41 @@ document.addEventListener('DOMContentLoaded', () => {
         'Filtering extracted text through 24+ Regex rules & Shannon entropy scanner...'
       );
 
-      const res = await fetch('/api/ocr-sanitize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageText: extractedText,
-          imageName: file.name,
-          ocrConfidence,
-          tokens: ocrTokens,
-          executionProvider: execProvider,
-          selectedLanguage: selectedLang.value,
-          source: `NEURAL ONNX OCR (${file.name})`
-        })
-      });
+      // Optical Character Disambiguation on extracted text
+      if (window.PrivacyShieldRuleEngine && typeof window.PrivacyShieldRuleEngine.disambiguateOcrText === 'function') {
+        extractedText = window.PrivacyShieldRuleEngine.disambiguateOcrText(extractedText);
+      }
 
-      const data = await res.json();
+      let data = null;
+      try {
+        const res = await fetch('/api/ocr-sanitize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageText: extractedText,
+            imageName: file.name,
+            ocrConfidence,
+            tokens: ocrTokens,
+            executionProvider: execProvider,
+            selectedLanguage: selectedLang.value,
+            source: `NEURAL ONNX OCR (${file.name})`
+          })
+        });
+        data = await res.json();
+      } catch (fetchErr) {
+        // Fast local fallback if network backend is offline
+        if (window.PrivacyShieldRuleEngine && typeof window.PrivacyShieldRuleEngine.evaluateAndSanitize === 'function') {
+          const localSan = window.PrivacyShieldRuleEngine.evaluateAndSanitize(extractedText, { isOcr: true });
+          data = {
+            success: true,
+            result: {
+              sanitizedText: localSan.sanitizedText,
+              totalRedacted: localSan.totalRedacted,
+              tokensMap: localSan.tokensMap
+            }
+          };
+        }
+      }
       const endTime = performance.now();
       const latencySec = ((endTime - startTime) / 1000).toFixed(2);
 

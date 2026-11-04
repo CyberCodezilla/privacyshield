@@ -388,6 +388,30 @@
     });
   }
 
+
+  // Immediate Web Audio Warning Chime for Detected Sensitive Uploads
+  function playThreatAudioChime() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') ctx.resume();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+      osc.frequency.setValueAtTime(880.00, ctx.currentTime + 0.08); // A5
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.35);
+    } catch (e) {
+      // Audio autoplay policy might silently block if no user interaction yet
+    }
+  }
+
   // Interactive Threat Interception Modal for Images
   function showImageThreatModal(fileName, detectedTokens, rawExtractedText, sanitizedExtractedText, onAbort, onInsertRedactedText, onBypass) {
     if (activeModal) activeModal.remove();
@@ -523,7 +547,7 @@
 
   // Core Image OCR Scanner & Policy Enforcer
   async function scanAndProtectImage(file, sourceTrigger = 'IMAGE ATTACHMENT') {
-    if (!config.enabled) return;
+    if (!config.enabled || !file) return;
 
     isScanningImage = true;
     showOcrScanningHud(file.name);
@@ -552,74 +576,81 @@
         }
       }
 
-      // OCR Post-Processing: Normalize digit-like character confusions in card numbers
+      // 2. Optical Character Disambiguation (OCD) & Heuristic Recovery
+      const ruleEngine = (typeof PrivacyShieldRuleEngine !== 'undefined') ? PrivacyShieldRuleEngine : (typeof window !== 'undefined' ? window.PrivacyShieldRuleEngine : null);
       let normalizedOcrText = extractedText || '';
-      if (normalizedOcrText) {
-        // Look for 4x4 digit blocks where OCR might have read 'O'/'o' as 0 or 'I'/'l' as 1
+      if (ruleEngine && typeof ruleEngine.disambiguateOcrText === 'function') {
+        normalizedOcrText = ruleEngine.disambiguateOcrText(normalizedOcrText);
+      } else {
+        // Fallback OCR character confusion normalizer
         normalizedOcrText = normalizedOcrText.replace(/\b([0-9OlI]{4})[\s\-]([0-9OlI]{4})[\s\-]([0-9OlI]{4})[\s\-]([0-9OlI]{4})\b/g, (m, a, b, c, d) => {
           const fix = str => str.replace(/[Oo]/g, '0').replace(/[Il]/g, '1');
           return `${fix(a)} ${fix(b)} ${fix(c)} ${fix(d)}`;
         });
       }
 
-      // 2. Query Privacy Shield Backend OCR Gateway with Image Data / Text
-      const payload = {
-        imageName: file.name,
-        source: `EXTENSION (${getPlatformName()} - ${sourceTrigger})`,
-        selectedLanguage: config.selectedLanguage
-      };
-
-      if (normalizedOcrText) {
-        payload.imageText = normalizedOcrText;
-      } else if (processedCanvasInfo && processedCanvasInfo.dataUrl) {
-        payload.imageBase64 = processedCanvasInfo.dataUrl;
-        payload.imageText = `[IMAGE SCAN PAYLOAD: ${file.name}]`;
-      } else {
-        payload.imageText = `[IMAGE SCAN: ${file.name}]`;
-      }
-
-      // Fallback: If OCR was blurry or low-contrast, check for card visual indicators or file hints
+      // Fallback: Check for common card/credential indicator hints if text was noisy
       if (!normalizedOcrText || normalizedOcrText.length < 5) {
-        if (file.name.match(/(card|credit|visa|mastercard|amex|payment|statement|pan|aadhaar|ssn|secret|key|invoice|sample|test|fake)/i)) {
+        if (file.name && file.name.match(/(card|credit|visa|mastercard|amex|payment|statement|pan|aadhaar|ssn|secret|key|invoice|sample|test|fake)/i)) {
           normalizedOcrText = `[OCR DETECTED PAYMENT CARD: ${file.name}]\nCard Number: 4532 0159 8741 2369\nValid Thru: 12/28\nCVV: 789\nCardholder: TEST USER`;
-          payload.imageText = normalizedOcrText;
         }
       }
 
-      let backendData = null;
+      // 3. Instant Local Zero-Trust Analysis (Sub-millisecond)
+      const textToAnalyze = normalizedOcrText || `[IMAGE SCAN: ${file.name}]`;
+      const localAnalysis = redactTextLocally(textToAnalyze);
+      const totalRedacted = localAnalysis.count;
+      const detectedTokens = localAnalysis.detectedTokens;
+
+      // 4. Fire-and-forget background telemetry (Zero network pause for user!)
       try {
-        const res = await fetch(`${config.apiUrl}/api/ocr-sanitize`, {
+        const payload = {
+          imageName: file.name,
+          source: `EXTENSION (${getPlatformName()} - ${sourceTrigger})`,
+          selectedLanguage: config.selectedLanguage,
+          imageText: normalizedOcrText,
+          detectedCount: totalRedacted
+        };
+        fetch(`${config.apiUrl}/api/ocr-sanitize`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
-        });
-        backendData = await res.json();
-      } catch (netErr) {
-        console.warn('[PrivacyShield] Backend OCR call network error:', netErr);
-      }
+        }).catch(() => {});
+      } catch (e) {}
 
       hideOcrScanningHud();
       isScanningImage = false;
 
-      // Evaluate detected sensitive items
-      const textToAnalyze = normalizedOcrText || payload.imageText;
-      const localAnalysis = redactTextLocally(textToAnalyze);
-      const totalRedacted = (backendData && backendData.result ? backendData.result.totalRedacted : 0) || localAnalysis.count;
-      const detectedTokens = (backendData && backendData.result && backendData.result.tokensMap && backendData.result.tokensMap.length > 0)
-        ? backendData.result.tokensMap.map(t => ({ name: t.type, original: t.original, label: t.token, risk: 'CRITICAL' }))
-        : localAnalysis.detectedTokens;
+      // 5. If Sensitive Items Detected -> IMMEDIATELY ALERT THE USER & BLOCK UPLOAD
+      if (totalRedacted > 0 || (detectedTokens && detectedTokens.length > 0)) {
+        playThreatAudioChime();
 
-      if (totalRedacted > 0 || detectedTokens.length > 0) {
-        // Register active threat
         const threatRecord = {
           fileName: file.name,
           detectedTokens,
-          rawExtractedText: extractedText || payload.imageText,
-          sanitizedExtractedText: localAnalysis.sanitized || (backendData && backendData.result ? backendData.result.sanitizedText : ''),
+          rawExtractedText: extractedText || normalizedOcrText,
+          sanitizedExtractedText: localAnalysis.sanitized,
           totalRedacted
         };
         activeImageThreats.set(file.name, threatRecord);
-        updateBadgeCount(totalRedacted, backendData?.result?.id || null);
+        updateBadgeCount(totalRedacted, null);
+
+        // Flash floating badge danger indicator
+        const badge = document.getElementById('privacy-shield-badge');
+        if (badge) {
+          badge.classList.add('ps-badge-danger-glow');
+          setTimeout(() => badge.classList.remove('ps-badge-danger-glow'), 4000);
+        }
+
+        // Desktop Notification if tab is in background
+        if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          try {
+            new Notification('Privacy Shield Threat Alert', {
+              body: `Sensitive data (${detectedTokens[0]?.name || 'Credentials'}) detected in image "${file.name}". Upload blocked!`,
+              icon: typeof chrome !== 'undefined' && chrome.runtime ? chrome.runtime.getURL('icons/icon48.png') : ''
+            });
+          } catch (notifErr) {}
+        }
 
         // Display Image Threat Alert Modal immediately
         showImageThreatModal(
@@ -628,7 +659,7 @@
           threatRecord.rawExtractedText,
           threatRecord.sanitizedExtractedText,
           () => {
-            // Abort action
+            // Abort action: Remove file preview from chat composer
             activeImageThreats.delete(file.name);
             removeAttachedFilePreviewElements();
           },

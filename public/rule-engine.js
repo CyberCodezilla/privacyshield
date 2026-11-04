@@ -1056,9 +1056,98 @@
   /**
    * Main Evaluation & Sanitization Entrypoint
    */
+
+  /**
+   * Optical Character Disambiguation (OCD) & Heuristic Recovery
+   * Repairs common character confusions in OCR outputs (e.g. O<->0, I/l<->1, S<->5, B<->8)
+   * specifically for structured tokens like Cards, Aadhaar, PAN, SSN, IBAN, and API Keys.
+   */
+  function disambiguateOcrText(rawText) {
+    if (!rawText || typeof rawText !== 'string') return '';
+
+    // 1. Normalize fullwidth Unicode alphanumeric and symbols
+    let text = rawText
+      .replace(/[\uFF01-\uFF5E]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+      .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015]/g, '-')
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/[\u2018\u2019]/g, "'");
+
+    // 2. Token prefix delimiter repair (e.g. "sk _ proj _" -> "sk-proj-", "ghp _ " -> "ghp_")
+    text = text
+      .replace(/\b(sk|pplx|hf|r8|pcsk)[\s_.:-]+(proj|admin|[a-zA-Z0-9]{8,})/gi, '$1-$2')
+      .replace(/\b(ghp|gho|ghu|ghs|ghr|dckr_pat|glpat|npm)[\s_.:-]+([a-zA-Z0-9]{10,})/gi, '$1_$2')
+      .replace(/\bAKIA[\s:_-]*([0-9A-Z]{16})\b/g, 'AKIA$1');
+
+    // 3. Payment Card OCR Disambiguation (13-19 digits, letters O/o/I/l/S/B/Z)
+    text = text.replace(/\b([0-9OoIlSBZ][0-9OoIlSBZ\s-]{11,21}[0-9OoIlSBZ])\b/g, (match) => {
+      const cleaned = match.replace(/[\s-]/g, '');
+      if (cleaned.length < 13 || cleaned.length > 19) return match;
+      const candidate = cleaned
+        .replace(/[Oo]/g, '0')
+        .replace(/[Il]/g, '1')
+        .replace(/[Ss]/g, '5')
+        .replace(/B/g, '8')
+        .replace(/[Zz]/g, '2');
+      if (/^\d{13,19}$/.test(candidate) && validateLuhn(candidate)) {
+        return candidate;
+      }
+      return match;
+    });
+
+    // 4. Aadhaar Card OCR Disambiguation (12 digits, letters O/o/I/l)
+    text = text.replace(/\b([0-9OoIl][0-9OoIl\s-]{10,14}[0-9OoIl])\b/g, (match) => {
+      const cleaned = match.replace(/[\s-]/g, '');
+      if (cleaned.length !== 12) return match;
+      const candidate = cleaned
+        .replace(/[Oo]/g, '0')
+        .replace(/[Il]/g, '1');
+      if (/^[2-9]\d{11}$/.test(candidate) && validateVerhoeff(candidate)) {
+        return candidate;
+      }
+      return match;
+    });
+
+    // 5. PAN Card OCR Disambiguation (5 letters + 4 digits + 1 letter)
+    text = text.replace(/\b([A-Za-z]{5})[\s-]?([0-9OoIlSBZ]{4})[\s-]?([A-Za-z]{1})\b/g, (match, p1, p2, p3) => {
+      const digitsFixed = p2
+        .replace(/[Oo]/g, '0')
+        .replace(/[Il]/g, '1')
+        .replace(/[Ss]/g, '5')
+        .replace(/B/g, '8')
+        .replace(/[Zz]/g, '2');
+      if (/^\d{4}$/.test(digitsFixed)) {
+        return (p1 + digitsFixed + p3).toUpperCase();
+      }
+      return match;
+    });
+
+    // 6. SSN OCR Disambiguation (3 digits - 2 digits - 4 digits)
+    text = text.replace(/\b([0-9OoIl]{3})[\s-]([0-9OoIl]{2})[\s-]([0-9OoIl]{4})\b/g, (match, a, b, c) => {
+      const fix = s => s.replace(/[Oo]/g, '0').replace(/[Il]/g, '1');
+      const candidate = `${fix(a)}-${fix(b)}-${fix(c)}`;
+      if (/^\d{3}-\d{2}-\d{4}$/.test(candidate) && !/^000|^666|^9\d{2}/.test(candidate)) {
+        return candidate;
+      }
+      return match;
+    });
+
+    // 7. IBAN OCR Disambiguation
+    text = text.replace(/\b([A-Za-z]{2})([0-9OoIl]{2})([A-Za-z0-9\s]{11,32})\b/g, (match, country, check, bban) => {
+      const checkFixed = check.replace(/[Oo]/g, '0').replace(/[Il]/g, '1');
+      const bbanCleaned = bban.replace(/\s/g, '');
+      const candidate = (country + checkFixed + bbanCleaned).toUpperCase();
+      if (validateIBAN(candidate)) {
+        return candidate;
+      }
+      return match;
+    });
+
+    return text;
+  }
+
   function evaluateAndSanitize(text, options = {}) {
     const startTime = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-    const rawText = text || '';
+    const rawText = (options.isOcr || options.enableDisambiguation) ? disambiguateOcrText(text) : (text || '');
     const textLength = rawText.length;
 
     if (textLength === 0) {
@@ -1280,6 +1369,7 @@
     calculateShannonEntropy,
     isHighEntropySecret,
     checkKeywordProximity,
+    disambiguateOcrText,
     evaluateAndSanitize,
     RULE_DEFINITIONS
   };
