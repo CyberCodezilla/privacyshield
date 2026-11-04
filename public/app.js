@@ -85,9 +85,93 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Chrome Extension Activation Modal Logic
+  let modalPingInterval = null;
+  let pendingLaunchUrl = null;
+  let pendingLaunchPlatform = null;
+
+  function updateModalState(active) {
+    const pill = document.getElementById('modalExtStatusPill');
+    const successBox = document.getElementById('modalExtSuccessBox');
+    const stepsBox = document.getElementById('modalExtStepsBox');
+    const footerActions = document.getElementById('modalFooterActions');
+    if (!pill) return;
+
+    if (active) {
+      pill.className = 'badge badge-emerald';
+      pill.innerHTML = '🟢 EXTENSION ACTIVE &amp; SYNCED!';
+      if (successBox) successBox.style.display = 'flex';
+      if (stepsBox) stepsBox.style.display = 'none';
+
+      if (footerActions) {
+        if (pendingLaunchUrl) {
+          footerActions.innerHTML = `
+            <a href="${pendingLaunchUrl}" target="_blank" class="btn btn-primary" id="btnLaunchPendingAi" style="font-size: 12px; text-decoration: none;">
+              Launch ${pendingLaunchPlatform || 'AI Platform'} with Active Protection ➔
+            </a>
+            <button type="button" class="btn btn-ghost" id="btnFinishModal" style="font-size: 12px;">Close</button>
+          `;
+          document.getElementById('btnFinishModal')?.addEventListener('click', closeExtModal);
+        } else {
+          footerActions.innerHTML = `
+            <a href="https://chatgpt.com" target="_blank" class="btn btn-primary" style="font-size: 12px; text-decoration: none;">
+              Launch ChatGPT with Protection ➔
+            </a>
+            <button type="button" class="btn btn-ghost" id="btnFinishModal" style="font-size: 12px;">Close</button>
+          `;
+          document.getElementById('btnFinishModal')?.addEventListener('click', closeExtModal);
+        }
+      }
+    } else {
+      pill.className = 'badge badge-amber';
+      pill.innerHTML = '<span class="led-pulse"></span> WAITING FOR EXTENSION...';
+      if (successBox) successBox.style.display = 'none';
+      if (stepsBox) stepsBox.style.display = 'flex';
+    }
+  }
+
+  function openExtModal(platformName, targetUrl) {
+    const modal = document.getElementById('extActivationModal');
+    if (!modal) return;
+    pendingLaunchPlatform = platformName || null;
+    pendingLaunchUrl = targetUrl || null;
+
+    const bannerText = document.getElementById('modalExtBannerText');
+    if (pendingLaunchPlatform && bannerText) {
+      bannerText.innerHTML = `To launch <strong>${pendingLaunchPlatform}</strong> with active zero-trust prompt protection, activate the extension using these 3 quick steps:`;
+    } else if (bannerText) {
+      bannerText.innerHTML = `Package <code>privacy-shield-extension.zip</code> is downloading. Follow these 3 quick steps to activate:`;
+    }
+
+    updateModalState(isExtensionInstalled);
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+
+    // Start fast ping polling while modal is open
+    if (modalPingInterval) clearInterval(modalPingInterval);
+    modalPingInterval = setInterval(checkExtensionActiveStatus, 800);
+  }
+
+  function closeExtModal() {
+    const modal = document.getElementById('extActivationModal');
+    if (!modal) return;
+    modal.style.display = 'none';
+    document.body.style.overflow = '';
+    if (modalPingInterval) {
+      clearInterval(modalPingInterval);
+      modalPingInterval = null;
+    }
+  }
+
+  // Bind global functions for instant inline HTML handlers
+  window.openExtensionModal = function(e, platformName, targetUrl) {
+    openExtModal(platformName, targetUrl);
+  };
+  window.closeExtensionModal = closeExtModal;
+
   function setExtensionActiveState(active) {
-    updateModalState(active);
     isExtensionInstalled = active;
+    updateModalState(active);
     if (active) {
       if (extensionStatusText) {
         extensionStatusText.textContent = 'EXTENSION ACTIVE & SYNCED';
@@ -112,6 +196,55 @@ document.addEventListener('DOMContentLoaded', () => {
   checkExtensionActiveStatus();
   setTimeout(checkExtensionActiveStatus, 1500);
 
+  // Modal Buttons & Handlers
+  document.getElementById('btnCloseExtModal')?.addEventListener('click', closeExtModal);
+  document.getElementById('btnDismissExtModal')?.addEventListener('click', closeExtModal);
+  document.getElementById('btnCheckExtHandshake')?.addEventListener('click', () => {
+    checkExtensionActiveStatus();
+  });
+
+  const btnCopyExtUrl = document.getElementById('btnCopyExtUrl');
+  const btnCopyExtUrlText = document.getElementById('btnCopyExtUrlText');
+  if (btnCopyExtUrl) {
+    btnCopyExtUrl.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText('chrome://extensions');
+        if (btnCopyExtUrlText) btnCopyExtUrlText.textContent = 'COPIED TO CLIPBOARD!';
+        btnCopyExtUrl.style.background = 'var(--emerald)';
+        btnCopyExtUrl.style.color = '#000000';
+        setTimeout(() => {
+          if (btnCopyExtUrlText) btnCopyExtUrlText.textContent = 'COPY URL';
+          btnCopyExtUrl.style.background = '';
+          btnCopyExtUrl.style.color = '';
+        }, 2500);
+      } catch (err) {
+        prompt('Copy the Chrome extensions URL:', 'chrome://extensions');
+      }
+    });
+  }
+
+  // Close on backdrop click & Escape
+  const extActivationModal = document.getElementById('extActivationModal');
+  extActivationModal?.addEventListener('click', (e) => {
+    if (e.target === extActivationModal) closeExtModal();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && extActivationModal && extActivationModal.style.display !== 'none') {
+      closeExtModal();
+    }
+  });
+
+  // Wire up ALL download extension buttons on the page
+  document.querySelectorAll('a[download][href*="privacy-shield-extension.zip"], .btn-download-ext').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setTimeout(() => openExtModal(), 300);
+    });
+  });
+
+  // Telemetry status triggers
+  extensionStatusText?.addEventListener('click', () => openExtModal());
+  extGridBadge?.addEventListener('click', () => openExtModal());
+
   // Click Handlers for AI Cards
   clickableAiCards.forEach((card) => {
     card.addEventListener('click', () => {
@@ -121,8 +254,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isExtensionInstalled) {
         window.open(targetUrl, '_blank');
       } else {
-        alert(`[PRIVACY SHIELD EXTENSION NOTICE]: To protect your prompts on ${platformName}, please install and activate the PrivacyShield Chrome Extension. Redirecting to Step-by-Step Setup Guide.`);
-        if (tabBtnGuide) tabBtnGuide.click();
+        openExtModal(platformName, targetUrl);
       }
     });
   });

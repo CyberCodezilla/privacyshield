@@ -70,7 +70,7 @@
         </div>
       </div>
       <div class="header-right">
-        <a href="privacy-shield-extension.zip" download class="btn btn-primary btn-download-ext" id="btnHeaderDownloadExt" style="margin-right: 12px; text-decoration: none;">
+        <a href="privacy-shield-extension.zip" download class="btn btn-primary btn-download-ext" id="btnHeaderDownloadExt" onclick="window.openExtensionModal && window.openExtensionModal(event)" style="margin-right: 12px; text-decoration: none;">
           <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
           DOWNLOAD CHROME EXTENSION (.ZIP)
         </a>
@@ -401,7 +401,7 @@
             <span class="guide-num">STEP 01</span>
             <h4>Download Package</h4>
             <p>Click the button below to download the compiled Chrome Extension zip package.</p>
-            <a href="privacy-shield-extension.zip" download class="btn btn-primary margin-top-sm btn-download-ext" id="btnGuideDownloadExt" style="text-decoration:none;">
+            <a href="privacy-shield-extension.zip" download class="btn btn-primary margin-top-sm btn-download-ext" id="btnGuideDownloadExt" onclick="window.openExtensionModal && window.openExtensionModal(event)" style="text-decoration:none;">
               DOWNLOAD EXTENSION (.ZIP)
             </a>
           </div>
@@ -987,7 +987,7 @@
             <span class="badge badge-amber" id="modalExtStatusPill">
               <span class="led-pulse"></span> WAITING FOR EXTENSION...
             </span>
-            <button type="button" class="web-modal-close-btn" id="btnCloseExtModal" title="Close guide">&times;</button>
+            <button type="button" class="web-modal-close-btn" id="btnCloseExtModal" onclick="window.closeExtensionModal && window.closeExtensionModal()" title="Close guide">&times;</button>
           </div>
         </div>
 
@@ -1078,13 +1078,37 @@
             <a href="privacy-shield-extension.zip" download class="btn btn-ghost" style="font-size: 12px; text-decoration: none;">
               Re-download Zip
             </a>
-            <button type="button" class="btn btn-primary" id="btnDismissExtModal">
+            <button type="button" class="btn btn-primary" id="btnDismissExtModal" onclick="window.closeExtensionModal && window.closeExtensionModal()">
               Got It, Loading Extension
             </button>
           </div>
         </div>
       </div>
     </div>
+
+    
+    <script>
+      window.openExtensionModal = function(e, platformName, targetUrl) {
+        var modal = document.getElementById('extActivationModal');
+        if (modal) {
+          modal.style.display = 'flex';
+          document.body.style.overflow = 'hidden';
+          if (platformName) {
+            var banner = document.getElementById('modalExtBannerText');
+            if (banner) {
+              banner.innerHTML = 'To launch <strong>' + platformName + '</strong> with active zero-trust prompt protection, activate the extension using these 3 quick steps:';
+            }
+          }
+        }
+      };
+      window.closeExtensionModal = function() {
+        var modal = document.getElementById('extActivationModal');
+        if (modal) {
+          modal.style.display = 'none';
+          document.body.style.overflow = '';
+        }
+      };
+    </script>
 
     <!-- Footer -->
     <footer class="footer">
