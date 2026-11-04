@@ -19,7 +19,7 @@
 
   let config = {
     enabled: true,
-    apiUrl: 'https://app-2c3d-3000.prg1.zerops.app',
+    apiUrl: 'http://localhost:3000',
     selectedLanguage: 'auto',
     autoRedactOnPaste: true,
     autoRedactOnSubmit: true

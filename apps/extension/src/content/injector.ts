@@ -9,7 +9,7 @@ interface ExtensionConfig {
 }
 
 const DEFAULT_CONFIG: ExtensionConfig = {
-  apiUrl: 'https://api-zerops.privacyshield.app',
+  apiUrl: 'http://localhost:3000',
   zeroKnowledge: true,
   activeProfile: 'BALANCED',
   enabled: true,
