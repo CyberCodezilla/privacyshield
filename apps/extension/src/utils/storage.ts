@@ -7,8 +7,8 @@ export interface ExtensionConfig {
 }
 
 export const DEFAULT_CONFIG: ExtensionConfig = {
-  // Configurable Zerops API deployment URL (with localhost fallback option)
-  apiUrl: 'https://api-zerops.privacyshield.app',
+  // Configurable API Gateway deployment URL (with localhost fallback option)
+  apiUrl: 'http://localhost:3000',
   zeroKnowledge: true,
   activeProfile: 'BALANCED',
   enabled: true,

@@ -42,7 +42,7 @@ interface InternalSpan {
 
 export async function sanitizeTextClientSide(
   inputText: string,
-  apiUrl: string = 'https://api-zerops.privacyshield.app',
+  apiUrl: string = 'http://localhost:3000',
   profile: 'STRICT' | 'BALANCED' | 'PERMISSIVE' = 'BALANCED'
 ): Promise<LocalSanitizeResult> {
   if (!inputText || !inputText.trim()) {
@@ -91,7 +91,7 @@ export async function sanitizeTextClientSide(
     addRegexSpans(/\bMRN[-:\s]*\d{6,10}\b/gi, 'PHI_NAME');
   }
 
-  // 3. Optional Async Fetch to Zerops Nemotron PII Endpoint
+  // 3. Optional Async Fetch to Gateway Nemotron PII Endpoint
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2000);
