@@ -181,7 +181,7 @@ const { evaluateAndSanitize } = require('./public/rule-engine.js');
       Cardholder Name: Rajesh Kumar
       PAN Card Number: ABCDE1234F
       Corporate Email: rajesh.kumar@enterprise.corp
-      Employer: Zerops AG
+      Employer: Acme Corp
       Office Location: Mumbai, Maharashtra
       AWS Access Key: AKIAIOSFODNN7EXAMPLE
       High-Entropy Token: d3f0a7b1c4e9821a4f5b6c7d8e9f0123
@@ -202,7 +202,7 @@ const { evaluateAndSanitize } = require('./public/rule-engine.js');
 
     // Verify Stage 4 Contextual NER Unstructured Redactions
     assert(sanitized.includes('[PERSON_NAME_REDACTED]'), 'Stage 4: Person name "Rajesh Kumar" redacted via NER');
-    assert(sanitized.includes('[ORGANIZATION_REDACTED]'), 'Stage 4: Company name "Zerops AG" redacted via NER');
+    assert(sanitized.includes('[ORGANIZATION_REDACTED]'), 'Stage 4: Company name "Acme Corp" redacted via NER');
     assert(sanitized.includes('[LOCATION_REDACTED]'), 'Stage 4: Location "Mumbai, Maharashtra" redacted via NER');
 
     // Verify Zero Raw Leakage
