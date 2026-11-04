@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://zerops.io"><img src="https://img.shields.io/badge/Zerops-Deploy_Ready-6366f1?style=flat-square&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJ3aGl0ZSI+PHBhdGggZD0iTTEyIDJMMiA3djEwbDEwIDUgMTAtNVY3TDEyIDJ6Ii8+PC9zdmc+" alt="Zerops" /></a>
+  <a href="https://vercel.com"><img src="https://img.shields.io/badge/Vercel-Deploy_Ready-000000?style=flat-square&logo=vercel&logoColor=white" alt="Vercel" /></a>
   <img src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" alt="MIT License" />
   <img src="https://img.shields.io/badge/Compliance-GDPR_%7C_HIPAA_%7C_PCI--DSS-06b6d4?style=flat-square" alt="Compliance" />
   <img src="https://img.shields.io/badge/Node.js-v22-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js" />
@@ -12,7 +12,7 @@
 </p>
 
 > **Empowering Enterprise AI Adoption with Zero Data Leakage.**
-> PrivacyShield is a high-performance, multi-service privacy proxy middleware and compliance dashboard deployed on **Zerops** that automatically detects, sanitizes, and redacts sensitive data (PII, PHI, credentials, high-entropy secrets, and government IDs) before it leaves the client browser or API layer.
+> PrivacyShield is a high-performance, multi-service privacy proxy middleware and compliance dashboard that automatically detects, sanitizes, and redacts sensitive data (PII, PHI, credentials, high-entropy secrets, and government IDs) before it leaves the client browser or API layer.
 
 ---
 
@@ -78,7 +78,7 @@
 
 ---
 
-## <img src="https://img.shields.io/badge/_%E2%96%B8-System_Architecture-6366f1?style=flat-square&labelColor=0d1117" /> Zerops Topology
+## <img src="https://img.shields.io/badge/_%E2%96%B8-System_Architecture-6366f1?style=flat-square&labelColor=0d1117" /> Cloud & Edge Architecture
 
 ```mermaid
 flowchart TD
@@ -88,7 +88,7 @@ flowchart TD
         SDK["OpenAI SDK Client\n(Python / Node.js)"]
     end
 
-    subgraph ZEROPS["ZEROPS CLOUD — EU CENTRAL (PRG1)"]
+    subgraph CLOUD["PRIVACY SHIELD CLOUD INFRASTRUCTURE"]
         subgraph API["API PROXY SERVICE — api:3000"]
             direction TB
             T1A["Bloom Filter\n< 0.1ms lookups"]
@@ -124,7 +124,7 @@ flowchart TD
     REHYDRATOR -- "Rehydrated Response\nOriginal values restored" --> CLIENT
 
     style CLIENT fill:#0d1117,stroke:#10b981,stroke-width:2px,color:#e2e8f0
-    style ZEROPS fill:#0d1117,stroke:#06b6d4,stroke-width:2px,color:#e2e8f0
+    style CLOUD fill:#0d1117,stroke:#06b6d4,stroke-width:2px,color:#e2e8f0
     style API fill:#111827,stroke:#10b981,stroke-width:1px,color:#e2e8f0
     style NER fill:#111827,stroke:#6366f1,stroke-width:1px,color:#e2e8f0
     style UPSTREAM fill:#0d1117,stroke:#f59e0b,stroke-width:2px,color:#e2e8f0
@@ -163,71 +163,50 @@ flowchart TD
 
 ### Connect to Production Gateway
 - Click the **PrivacyShield** icon in your Chrome toolbar.
-- Verify the **API Base URL** points to your local or Zerops gateway (`http://localhost:3000`).
+- Verify the **API Base URL** points to your local or deployed gateway (`http://localhost:3000`).
 - Open ChatGPT, Claude, Gemini, or DeepSeek and experience real-time redaction.
 
 ---
 
-## <img src="https://img.shields.io/badge/_%E2%96%B8-Zerops_Deployment-6366f1?style=flat-square&labelColor=0d1117" /> Infrastructure-as-Code
+## <img src="https://img.shields.io/badge/_%E2%96%B8-Cloud_Deployment-6366f1?style=flat-square&labelColor=0d1117" /> Vercel & Cloud Deployment
 
-> PrivacyShield deploys as a multi-service stack on Zerops with a single `zerops.yaml` manifest. The screenshot below shows both the Node.js API gateway (`api:3000`) and the Python GLiNER ML microservice (`nerengine`) running in the EU Central (PRG1) region.
+> PrivacyShield deploys as a high-performance zero-trust gateway and compliance dashboard ready for **Vercel** serverless and edge hosting with `vercel.json`.
 
-![Zerops Cloud Dashboard — PrivacyShield multi-service deployment with Node.js API gateway and Python NER engine](Zerops_deployment.jpeg)
 
-### `zerops.yaml` Configuration
-The project root contains the unified deployment manifest:
 
-```yaml
-zerops:
-  - setup: api
-    build:
-      base: nodejs@22
-      buildCommands:
-        - npm install
-        - npm run build --workspace=apps/api
-      deployFiles:
-        - apps/api/dist
-        - apps/api/package.json
-        - package.json
-        - node_modules
-    run:
-      base: nodejs@22
-      ports:
-        - port: 3000
-          httpSupport: true
-      start: npm run start --workspace=apps/api
-      envVariables:
-        NER_SERVICE_URL: http://nerengine:8000
+### Vercel CLI Quickstart
+Deploy directly using Vercel CLI:
 
-  - setup: web
-    build:
-      base: nodejs@22
-      buildCommands:
-        - npm install
-        - npm run build --workspace=apps/web
-      deployFiles:
-        - apps/web/dist/~
-    run:
-      base: static
+```bash
+vercel
+```
 
-  - setup: nerengine
-    build:
-      base: python@3.11
-      buildCommands:
-        - python -m venv venv
-        - . venv/bin/activate
-        - pip install --no-cache-dir -r apps/ner-service/requirements.txt
-      deployFiles:
-        - apps/ner-service
-        - venv
-    run:
-      base: python@3.11
-      ports:
-        - port: 8000
-          httpSupport: true
-      start: |
-        . venv/bin/activate
-        python -m uvicorn apps.ner-service.main:app --host 0.0.0.0 --port 8000
+For production deployment:
+```bash
+vercel --prod
+```
+
+### `vercel.json` Architecture
+PrivacyShield deploys as serverless API functions and optimized static assets via `vercel.json`:
+
+```json
+{
+  "version": 2,
+  "buildCommand": "node setup-vendor.js && node generate-icons.js && node generate-dict.js && node create-zip.js",
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "/api/index.js"
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/public/$1"
+    }
+  ]
+}
 ```
 
 ---
@@ -303,4 +282,4 @@ curl -X POST http://localhost:3000/api/sanitize \
 
 Distributed under the **MIT License**. Developed for technical evaluation by **CyberCodezilla** (`sahil.s.rane13012007@gmail.com`).
 
-*Deployed on [Zerops Cloud Platform](https://zerops.io)*
+*Universal Cloud & Edge Zero-Trust Architecture*
