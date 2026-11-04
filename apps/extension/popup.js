@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const defaultConfig = {
     enabled: true,
-    apiUrl: 'https://app-2c3d-3000.prg1.zerops.app',
+    apiUrl: 'http://localhost:3000',
     selectedLanguage: 'auto'
   };
 
@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Open Web Analytics Dashboard
   btnOpenDashboard.addEventListener('click', () => {
-    const targetUrl = txtApiUrl.value.trim() || 'https://app-2c3d-3000.prg1.zerops.app';
+    const targetUrl = txtApiUrl.value.trim() || 'http://localhost:3000';
     if (typeof chrome !== 'undefined' && chrome.tabs) {
       chrome.tabs.create({ url: targetUrl });
     } else {
@@ -74,7 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
       btnPopOcrScan.textContent = 'SCANNING & PROCESSING...';
       btnPopOcrScan.disabled = true;
 
-      const targetUrl = txtApiUrl.value.trim() || 'https://app-2c3d-3000.prg1.zerops.app';
+      const targetUrl = txtApiUrl.value.trim() || 'http://localhost:3000';
       const dataUrl = await readFileAsDataUrl(file);
 
       // Determine extracted / simulated text payload for OCR

@@ -91,12 +91,12 @@ export const Popup: React.FC = () => {
       {/* Main Settings Panel */}
       <div style={{ background: 'rgba(30, 41, 59, 0.5)', border: '1px solid rgba(255, 255, 255, 0.1)', borderRadius: '12px', padding: '14px', marginBottom: '14px' }}>
         
-        {/* Zerops API Backend URL Config */}
+        {/* API Gateway URL Config */}
         <div style={{ marginBottom: '14px' }}>
           <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '6px' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Globe style={{ width: '13px', height: '13px', color: '#a5b4fc' }} />
-              Zerops API Backend URL
+              API Gateway URL
             </span>
             <button
               onClick={() => handleSaveConfig({ apiUrl: 'http://localhost:3000' })}
@@ -111,7 +111,7 @@ export const Popup: React.FC = () => {
               type="text"
               value={config.apiUrl}
               onChange={(e) => handleSaveConfig({ apiUrl: e.target.value })}
-              placeholder="https://api-zerops.privacyshield.app"
+              placeholder="http://localhost:3000"
               style={{
                 flex: 1,
                 padding: '7px 10px',
