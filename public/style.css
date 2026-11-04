@@ -1886,3 +1886,135 @@ mark.token-highlight {
 }
 
 
+
+
+/* Chrome Extension Activation Guide Modal */
+.ext-guide-modal {
+  max-width: 740px !important;
+  background: #080d19 !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.85), 0 0 30px rgba(16, 185, 129, 0.15) !important;
+}
+
+.ext-guide-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ext-step-item {
+  background: rgba(13, 21, 39, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  transition: all 0.2s ease;
+}
+
+.ext-step-item:hover {
+  border-color: rgba(16, 185, 129, 0.3);
+  background: rgba(13, 21, 39, 0.85);
+}
+
+.ext-step-badge {
+  background: rgba(16, 185, 129, 0.12);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.ext-step-content {
+  flex: 1;
+}
+
+.ext-step-content h4 {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f8fafc;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ext-step-content p {
+  font-size: 12px;
+  color: #94a3b8;
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+
+.ext-copy-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-top: 6px;
+}
+
+.ext-copy-box code {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: #6ee7b7;
+  user-select: all;
+}
+
+.ext-tip-banner {
+  background: rgba(99, 102, 241, 0.08);
+  border: 1px solid rgba(99, 102, 241, 0.25);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: #c7d2fe;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ext-success-card {
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  border-radius: 8px;
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  animation: modalFadeIn 0.3s ease-out;
+}
+
+.ext-success-icon {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.ext-toggle-illustration {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 4px 10px 4px 6px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: #6ee7b7;
+}
+
+.ext-toggle-knob {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+}

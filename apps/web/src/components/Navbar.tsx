@@ -1,13 +1,14 @@
 import React from 'react';
-import { Shield, Play, FileText, BarChart3, Code2, Server, ScanLine } from 'lucide-react';
+import { Shield, Play, FileText, BarChart3, Code2, Server, ScanLine, Download } from 'lucide-react';
 
 interface NavbarProps {
   activeTab: 'playground' | 'audit' | 'analytics' | 'ocr' | 'docs';
   setActiveTab: (tab: 'playground' | 'audit' | 'analytics' | 'ocr' | 'docs') => void;
   isBackendHealthy: boolean;
+  onOpenExtensionModal?: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, isBackendHealthy }) => {
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, isBackendHealthy, onOpenExtensionModal }) => {
   return (
     <header className="glass-panel" style={{ marginBottom: '24px', padding: '16px 24px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
@@ -88,8 +89,25 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, isBacke
           </button>
         </nav>
 
-        {/* Gateway Environment Status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        {/* Action Buttons & Status */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          {onOpenExtensionModal && (
+            <button
+              onClick={onOpenExtensionModal}
+              className="btn btn-primary"
+              style={{
+                padding: '6px 14px',
+                fontSize: '0.8rem',
+                gap: '6px',
+                background: 'linear-gradient(135deg, #10b981 0%, #06b6d4 100%)',
+                boxShadow: '0 0 15px rgba(16, 185, 129, 0.3)'
+              }}
+            >
+              <Download style={{ width: '14px', height: '14px' }} />
+              Activate Extension
+            </button>
+          )}
+
           <div style={{
             display: 'flex',
             alignItems: 'center',

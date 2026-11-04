@@ -86,6 +86,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   function setExtensionActiveState(active) {
+    updateModalState(active);
     isExtensionInstalled = active;
     if (active) {
       if (extensionStatusText) {

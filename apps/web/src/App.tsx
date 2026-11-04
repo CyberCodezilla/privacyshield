@@ -5,6 +5,7 @@ import { AuditLedger } from './components/AuditLedger';
 import { AnalyticsDashboard } from './components/AnalyticsDashboard';
 import { DevDocs } from './components/DevDocs';
 import { OcrScanner } from './components/OcrScanner';
+import { ExtensionModal } from './components/ExtensionModal';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
@@ -12,6 +13,7 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'playground' | 'audit' | 'analytics' | 'ocr' | 'docs'>('playground');
   const [isBackendHealthy, setIsBackendHealthy] = useState<boolean>(false);
   const [auditRefreshTrigger, setAuditRefreshTrigger] = useState<number>(0);
+  const [isExtModalOpen, setIsExtModalOpen] = useState<boolean>(false);
 
   const checkHealth = async () => {
     try {
@@ -42,6 +44,7 @@ export const App: React.FC = () => {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         isBackendHealthy={isBackendHealthy}
+        onOpenExtensionModal={() => setIsExtModalOpen(true)}
       />
 
       <main style={{ minHeight: '80vh' }}>
@@ -66,6 +69,11 @@ export const App: React.FC = () => {
         )}
       </main>
 
+      <ExtensionModal
+        isOpen={isExtModalOpen}
+        onClose={() => setIsExtModalOpen(false)}
+      />
+
       <footer style={{
         marginTop: '40px',
         padding: '20px 0',
@@ -79,7 +87,7 @@ export const App: React.FC = () => {
         gap: '12px'
       }}>
         <div>
-          PrivacyShield v1.0.0 • Zero-Trust AI Proxy Gateway & Compliance Dashboard
+          PrivacyShield v1.0.0 • Zero-Trust AI Proxy Gateway &amp; Compliance Dashboard
         </div>
         <div style={{ display: 'flex', gap: '16px' }}>
           <span>GDPR Compliant</span>

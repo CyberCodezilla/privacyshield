@@ -1,0 +1,34 @@
+================================================================================
+🛡️ PRIVACY SHIELD CHROME EXTENSION — QUICK ACTIVATION GUIDE
+================================================================================
+
+Follow these simple 3 steps to activate PrivacyShield in Google Chrome:
+
+STEP 1: Open Google Chrome Extensions
+--------------------------------------------------------------------------------
+In Chrome's address bar, type or paste:
+  chrome://extensions
+and press Enter.
+
+STEP 2: Turn ON "Developer Mode"
+--------------------------------------------------------------------------------
+Look at the top-right corner of the Extensions page.
+Click the toggle switch to enable "Developer mode".
+
+STEP 3: Load Unpacked Extension
+--------------------------------------------------------------------------------
+1. In the top-left corner, click the "Load unpacked" button.
+2. Select THIS extracted folder (the folder containing "manifest.json").
+
+================================================================================
+🎉 THAT'S IT! PRIVACY SHIELD IS NOW ACTIVE!
+================================================================================
+Open any AI platform to test active real-time redaction:
+  • ChatGPT:  https://chatgpt.com
+  • Claude:   https://claude.ai
+  • Gemini:   https://gemini.google.com
+  • DeepSeek: https://chat.deepseek.com
+
+The green PrivacyShield shield badge will now appear in your browser, 
+automatically masking secrets, API keys, and sensitive data before sending!
+================================================================================
