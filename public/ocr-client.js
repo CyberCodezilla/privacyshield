@@ -62,6 +62,8 @@
       this.pendingRequests = new Map();
       this.executionProvider = 'wasm';
       this.isCachedInIndexedDB = false;
+      this.wasmPath = options.wasmPath || null;
+      this.models = options.models || null;
       this.onProgressCallback = options.onProgress || null;
     }
 
@@ -185,7 +187,9 @@
 
           this.worker.postMessage({
             type: 'INIT',
-            preferredProviders: options.preferredProviders || ['webgpu', 'wasm']
+            preferredProviders: options.preferredProviders || ['webgpu', 'wasm'],
+            wasmPath: options.wasmPath || this.wasmPath || undefined,
+            models: options.models || this.models || undefined
           });
 
         } catch (workerErr) {
@@ -278,57 +282,132 @@
     }
 
     /**
-     * STAGE 2.4: End-to-End Pipeline
-     * Connects Stage 1 preprocessed canvas output directly into Stage 2 ONNX worker
+     * STAGE 2.4: Smart Multi-Pass End-to-End Neural OCR Pipeline
+     * Pass 1: Clean RGB (scaled optimally <= 1920px, Hough deskewed if tilted)
+     * Pass 2: Smooth CLAHE + Dark-Mode Rescue (no destructive 1-bit binarization)
      */
     async preprocessAndRecognize(sourceCanvasOrFile, options = {}) {
       const startTime = performance.now();
       let inputCanvas = null;
 
-      if (sourceCanvasOrFile instanceof HTMLCanvasElement) {
+      if (typeof HTMLCanvasElement !== 'undefined' && sourceCanvasOrFile instanceof HTMLCanvasElement) {
         inputCanvas = sourceCanvasOrFile;
-      } else if (typeof document !== 'undefined' && sourceCanvasOrFile instanceof Blob) {
+      } else if (typeof document !== 'undefined' && typeof Blob !== 'undefined' && sourceCanvasOrFile instanceof Blob) {
         inputCanvas = await new Promise((resolve, reject) => {
+          const objectUrl = URL.createObjectURL(sourceCanvasOrFile);
           const img = new Image();
           img.crossOrigin = 'anonymous';
           img.onload = () => {
-            const canvas = document.createElement('canvas');
-            let scale = 1;
-            if (img.width < 1600 || img.height < 1600) scale = 2;
-            canvas.width = Math.round(img.width * scale);
-            canvas.height = Math.round(img.height * scale);
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            resolve(canvas);
+            try {
+              const canvas = document.createElement('canvas');
+              const maxSide = Math.max(img.width, img.height);
+              const minSide = Math.min(img.width, img.height);
+              let scale = 1;
+              if (minSide < 600) {
+                scale = Math.min(2, 1200 / (maxSide || 1));
+              } else if (maxSide > 1920) {
+                scale = 1920 / maxSide;
+              }
+              canvas.width = Math.max(32, Math.round(img.width * scale));
+              canvas.height = Math.max(32, Math.round(img.height * scale));
+              const ctx = canvas.getContext('2d');
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              URL.revokeObjectURL(objectUrl);
+              resolve(canvas);
+            } catch (e) {
+              URL.revokeObjectURL(objectUrl);
+              reject(e);
+            }
           };
-          img.onerror = reject;
-          img.src = URL.createObjectURL(sourceCanvasOrFile);
+          img.onerror = (err) => {
+            URL.revokeObjectURL(objectUrl);
+            reject(err);
+          };
+          img.src = objectUrl;
         });
       } else {
         inputCanvas = sourceCanvasOrFile;
       }
 
-      let preprocessedCanvas = inputCanvas;
+      const pipeline = (typeof window !== 'undefined' && window.PrivacyShieldImagePipeline)
+        ? window.PrivacyShieldImagePipeline
+        : (typeof self !== 'undefined' && self.PrivacyShieldImagePipeline ? self.PrivacyShieldImagePipeline : null);
+
+      let pass1Source = inputCanvas;
       let stage1Time = 0;
 
-      if (typeof window !== 'undefined' && window.PrivacyShieldImagePipeline && typeof window.PrivacyShieldImagePipeline.preprocessImagePipeline === 'function') {
-        const prepResult = await window.PrivacyShieldImagePipeline.preprocessImagePipeline(inputCanvas, {
+      if (options.useLegacyStage1 && pipeline && typeof pipeline.preprocessImagePipeline === 'function') {
+        const prepResult = await pipeline.preprocessImagePipeline(inputCanvas, {
           enableCLAHE: options.enableCLAHE !== false,
           enableSkewCorrection: options.enableSkewCorrection !== false,
           enableSauvola: options.enableSauvola !== false
         });
-        preprocessedCanvas = prepResult.canvas || inputCanvas;
+        pass1Source = prepResult.canvas || inputCanvas;
         stage1Time = prepResult.executionTimeMs || 0;
+        const ocrResult = await this.recognize(pass1Source, options);
+        const totalTime = Number((performance.now() - startTime).toFixed(2));
+        return { ...ocrResult, stage1TimeMs: stage1Time, totalPipelineTimeMs: totalTime, canvas: pass1Source };
       }
 
-      const ocrResult = await this.recognize(preprocessedCanvas, options);
+      // Extract raw ImageData for non-destructive skew & rescue preparation
+      let rawImgData = null;
+      if (inputCanvas && typeof inputCanvas.getContext === 'function') {
+        const ctx = inputCanvas.getContext('2d');
+        rawImgData = ctx.getImageData(0, 0, inputCanvas.width, inputCanvas.height);
+      } else if (inputCanvas && inputCanvas.data && inputCanvas.width && inputCanvas.height) {
+        rawImgData = inputCanvas;
+      }
+
+      // Pass 1: Color / Deskewed (preserves anti-aliased strokes for PP-OCRv4)
+      let pass1Target = inputCanvas;
+      if (rawImgData && pipeline && typeof pipeline.prepareImageDataForOcr === 'function') {
+        const s1Start = performance.now();
+        const prep1 = pipeline.prepareImageDataForOcr(rawImgData, 'color');
+        stage1Time = Number((performance.now() - s1Start).toFixed(2));
+        pass1Target = prep1.imageData;
+      }
+
+      let bestResult = await this.recognize(pass1Target, options);
+      const bestLen = (bestResult && bestResult.text) ? bestResult.text.trim().length : 0;
+
+      // Pass 2 Rescue: Smooth CLAHE + auto dark-mode if image had severe glare/shadow/low contrast
+      const shouldRunRescue = options.multiPass !== false && rawImgData && pipeline &&
+        typeof pipeline.prepareImageDataForOcr === 'function' &&
+        (bestLen < 12 || options.forceEnhance === true);
+
+      if (shouldRunRescue) {
+        try {
+          const prep2 = pipeline.prepareImageDataForOcr(rawImgData, 'clahe');
+          const res2 = await this.recognize(prep2.imageData, options);
+          if (res2 && res2.text && res2.text.trim().length > bestLen) {
+            if (bestLen > 0) {
+              // Merge unique lines from both passes for maximum recall
+              const lines1 = bestResult.text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+              const lines2 = res2.text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+              const mergedLines = [...new Set([...lines1, ...lines2])];
+              bestResult = {
+                ...res2,
+                text: mergedLines.join('\n'),
+                tokens: [...(bestResult.tokens || []), ...(res2.tokens || [])]
+              };
+            } else {
+              bestResult = res2;
+            }
+          }
+        } catch (rescueErr) {
+          console.warn('[OCR Client] Rescue pass notice:', rescueErr.message);
+        }
+      }
+
       const totalTime = Number((performance.now() - startTime).toFixed(2));
 
       return {
-        ...ocrResult,
+        ...bestResult,
         stage1TimeMs: stage1Time,
         totalPipelineTimeMs: totalTime,
-        canvas: preprocessedCanvas
+        canvas: inputCanvas
       };
     }
   }
@@ -340,6 +419,7 @@
     init: (opts) => defaultClient.init(opts),
     recognize: (src, opts) => defaultClient.recognize(src, opts),
     preprocessAndRecognize: (src, opts) => defaultClient.preprocessAndRecognize(src, opts),
+    recognizeMultiPass: (src, opts) => defaultClient.preprocessAndRecognize(src, { ...opts, multiPass: true }),
     getInstance: () => defaultClient
   };
 });
