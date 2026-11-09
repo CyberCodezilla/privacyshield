@@ -222,6 +222,7 @@ app.post('/api/ocr-sanitize', (req, res) => {
     imageName,
     imageText,
     tokensCount = 0,
+    redactionTypes = [],
     executionProvider = 'WEBGPU',
     ocrConfidence = 99.4,
     tokens,
@@ -235,8 +236,25 @@ app.post('/api/ocr-sanitize', (req, res) => {
   metrics.ocrScansPerformed += 1;
   metrics.totalRequests += 1;
   metrics.totalRedactions += finalTokens;
+  if (finalTokens > 0) metrics.threatsBlocked += 1;
 
   const receiptId = `tx_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+
+  auditLedger.unshift({
+    id: receiptId,
+    timestamp: new Date().toISOString(),
+    source: source || `OCR (${imageName || 'image'})`,
+    sourceIp: '127.0.0.1',
+    entitiesFound: Array.isArray(redactionTypes) && redactionTypes.length > 0 ? redactionTypes : ['CLEAN_IMAGE_SCAN'],
+    tokenCount: finalTokens,
+    language: selectedLanguage && selectedLanguage !== 'auto' ? selectedLanguage : 'en',
+    riskLevel: finalTokens >= 2 ? 'CRITICAL' : (finalTokens === 1 ? 'HIGH' : 'LOW'),
+    riskScore: finalTokens > 0 ? Math.min(99, 75 + finalTokens * 6) : 5,
+    payloadSizeBytes: reqBytes,
+    zeroDataRetention: true,
+    status: 'CLIENT_SANITIZED_CONFIRMED'
+  });
+  if (auditLedger.length > 50) auditLedger.pop();
 
   // Return structure containing the result key expected by app.js
   res.json({

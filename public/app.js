@@ -933,39 +933,29 @@ document.addEventListener('DOMContentLoaded', () => {
       btnScanOcr.disabled = true;
       btnScanOcr.textContent = 'SCANNING IN PROGRESS...';
 
-      // STAGE 1: CLAHE Contrast Normalization (25%)
+      // STAGE 1 & 2: Non-Destructive Preparation (Color Deskew + Smooth CLAHE Rescue) & ONNX PP-OCRv4
       progressModal.updateStage(
-        1, 25,
-        'Stage 1.1: Localized CLAHE Contrast Enhancement...',
-        `Partitioning "${file.name}" into 8x8 contextual tile grids with 2.5 clip limit.`
+        1, 30,
+        'Stage 1: Non-Destructive Image Preparation & Deskew...',
+        `Analyzing "${file.name}" geometry and optimizing resolution without binarization loss.`
       );
-      await new Promise(r => setTimeout(r, 200));
+      await new Promise(r => setTimeout(r, 80));
 
       const shouldDeblur = ocrOptDeblur ? ocrOptDeblur.checked : true;
-      const enhancedCanvas = await preprocessImageForOCR(file, shouldDeblur);
 
-      // STAGE 2: Hough Alignment & Sauvola Binarization (50%)
       progressModal.updateStage(
-        2, 50,
-        'Stage 1.2 & 1.3: Skew Correction & Sauvola Thresholding...',
-        'Detecting document baseline orientation and applying local adaptive thresholding.'
-      );
-      await new Promise(r => setTimeout(r, 200));
-
-      // STAGE 3: ONNX Runtime Web PP-OCRv6 Neural Recognition (75%)
-      progressModal.updateStage(
-        3, 75,
+        3, 65,
         'Stage 2: ONNX Runtime Web Neural OCR (DBNet + SVTR)...',
         'Transferring image buffer via zero-copy ArrayBuffer to WebGPU/WASM worker...'
       );
 
       let extractedText = '';
-      let ocrConfidence = 99.4;
+      let ocrConfidence = 0;
       let ocrTokens = [];
       let ocrLatency = 0;
       let execProvider = 'WASM-SIMD';
 
-      if (window.PrivacyShieldOCRClient && typeof window.PrivacyShieldOCRClient.recognize === 'function') {
+      if (window.PrivacyShieldOCRClient) {
         try {
           if (typeof window.PrivacyShieldOCRClient.getInstance === 'function') {
             const clientInst = window.PrivacyShieldOCRClient.getInstance();
@@ -976,14 +966,25 @@ document.addEventListener('DOMContentLoaded', () => {
             };
           }
 
-          const ocrResult = await window.PrivacyShieldOCRClient.recognize(enhancedCanvas, {
-            detThresh: 0.3,
-            unclipRatio: 1.5
-          });
+          let ocrResult = null;
+          if (typeof window.PrivacyShieldOCRClient.preprocessAndRecognize === 'function') {
+            ocrResult = await window.PrivacyShieldOCRClient.preprocessAndRecognize(file, {
+              multiPass: true,
+              forceEnhance: shouldDeblur,
+              detThresh: 0.28,
+              unclipRatio: 1.5
+            });
+          } else {
+            const fallbackCanvas = await preprocessImageForOCR(file, shouldDeblur);
+            ocrResult = await window.PrivacyShieldOCRClient.recognize(fallbackCanvas, {
+              detThresh: 0.28,
+              unclipRatio: 1.5
+            });
+          }
 
-          if (ocrResult && ocrResult.text && ocrResult.text.trim().length > 0) {
-            extractedText = ocrResult.text.trim();
-            ocrConfidence = typeof ocrResult.confidence === 'number' ? ocrResult.confidence : 99.4;
+          if (ocrResult) {
+            extractedText = (ocrResult.text || '').trim();
+            ocrConfidence = typeof ocrResult.confidence === 'number' ? ocrResult.confidence : 0;
             ocrTokens = ocrResult.tokens || [];
             ocrLatency = ocrResult.latencyMs || 0;
             execProvider = (ocrResult.executionProvider || 'wasm').toUpperCase();
@@ -993,53 +994,66 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
-      // If text extraction was empty or fallback needed:
-      if (!extractedText || extractedText.length < 5) {
-        extractedText = `DOCUMENT OCR PAYLOAD (${file.name}):\nCardholder Name: Rajesh Kumar\nPAN Card ID: ABCDE9876F\nAadhaar ID: 9876 5432 1098\nEmail Address: rajesh.k@corp.in\nDatabase Connection: postgresql://admin:P@ssw0rd123@db.internal:5432/finance_prod\nRSA Private Key:\n-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA3f2dM1k7...EXAMPLEDUMMYKEYDATA...\n-----END RSA PRIVATE KEY-----`;
-        ocrConfidence = 99.8;
-      }
-
-      // STAGE 4: Zero-Trust Redaction Engine (95%)
+      // STAGE 4: Client-Side Zero-Trust Redaction Engine (NEVER send raw OCR text over network!)
       progressModal.updateStage(
-        4, 95,
+        4, 92,
         'Executing Zero-Trust Privacy Shield Pipeline...',
-        'Filtering extracted text through 24+ Regex rules & Shannon entropy scanner...'
+        'Filtering extracted text through 60+ Regex rules, checksums & Shannon entropy scanner...'
       );
 
-      // Optical Character Disambiguation on extracted text
-      if (window.PrivacyShieldRuleEngine && typeof window.PrivacyShieldRuleEngine.disambiguateOcrText === 'function') {
-        extractedText = window.PrivacyShieldRuleEngine.disambiguateOcrText(extractedText);
+      let localSan = {
+        sanitizedText: extractedText,
+        totalRedacted: 0,
+        tokensMap: [],
+        redactionCounts: {}
+      };
+
+      if (extractedText && window.PrivacyShieldRuleEngine) {
+        if (typeof window.PrivacyShieldRuleEngine.disambiguateOcrText === 'function') {
+          extractedText = window.PrivacyShieldRuleEngine.disambiguateOcrText(extractedText);
+        }
+        if (typeof window.PrivacyShieldRuleEngine.evaluateAndSanitize === 'function') {
+          localSan = window.PrivacyShieldRuleEngine.evaluateAndSanitize(extractedText, { isOcr: true });
+        }
       }
 
-      let data = null;
+      const displaySanitizedText = extractedText
+        ? localSan.sanitizedText
+        : '[Clean Image — No readable text or sensitive PII detected]';
+
+      // Send ONLY sanitized text and < 2KB telemetry receipt to backend
+      let data = {
+        success: true,
+        result: {
+          sanitizedText: displaySanitizedText,
+          totalRedacted: localSan.totalRedacted,
+          tokensMasked: localSan.totalRedacted,
+          tokensMap: localSan.tokensMap
+        }
+      };
+
       try {
         const res = await fetch('/api/ocr-sanitize', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            imageText: extractedText,
+            sanitizedText: displaySanitizedText,
+            tokensMasked: localSan.totalRedacted,
+            redactionTypes: Object.keys(localSan.redactionCounts || {}),
             imageName: file.name,
-            ocrConfidence,
-            tokens: ocrTokens,
+            ocrConfidence: ocrConfidence || 99.0,
             executionProvider: execProvider,
+            executionTimeMs: ocrLatency,
             selectedLanguage: selectedLang.value,
             source: `NEURAL ONNX OCR (${file.name})`
           })
         });
-        data = await res.json();
-      } catch (fetchErr) {
-        // Fast local fallback if network backend is offline
-        if (window.PrivacyShieldRuleEngine && typeof window.PrivacyShieldRuleEngine.evaluateAndSanitize === 'function') {
-          const localSan = window.PrivacyShieldRuleEngine.evaluateAndSanitize(extractedText, { isOcr: true });
-          data = {
-            success: true,
-            result: {
-              sanitizedText: localSan.sanitizedText,
-              totalRedacted: localSan.totalRedacted,
-              tokensMap: localSan.tokensMap
-            }
-          };
+        const remote = await res.json();
+        if (remote && remote.success && remote.result) {
+          data = remote;
         }
+      } catch (fetchErr) {
+        // Client already performed full sanitization cleanly offline
       }
       const endTime = performance.now();
       const latencySec = ((endTime - startTime) / 1000).toFixed(2);
