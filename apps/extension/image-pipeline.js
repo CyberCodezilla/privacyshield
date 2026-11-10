@@ -433,7 +433,7 @@
         tempBlur[row + x] = (
           1 * lum[row + x_m2] +
           4 * lum[row + x_m1] +
-          6 * lum[row + x_m1] +
+          6 * lum[row + x] +
           4 * lum[row + x_p1] +
           1 * lum[row + x_p2]
         ) / 16;
@@ -625,19 +625,26 @@
       sinTable[a] = Math.sin(rad);
     }
 
+    const allEdgePoints = [];
     for (let y = 2; y < subH - 2; y += 2) {
       const row = y * subW;
       for (let x = 2; x < subW - 2; x += 2) {
         if (edges[row + x] === 255) {
-          edgePoints.push(x, y);
-          if (edgePoints.length >= 80) break;
+          allEdgePoints.push(x, y);
         }
       }
-      if (edgePoints.length >= 80) break;
     }
 
-    if (edgePoints.length < 10) {
+    const totalPts = allEdgePoints.length >> 1;
+    if (totalPts < 5) {
       return 0.0;
+    }
+
+    // Sample uniformly across the full image height/width (up to 160 points)
+    const sampleStepPts = Math.max(1, Math.floor(totalPts / 160));
+    edgePoints.length = 0;
+    for (let p = 0; p < allEdgePoints.length; p += sampleStepPts * 2) {
+      edgePoints.push(allEdgePoints[p], allEdgePoints[p + 1]);
     }
 
     let bestAngle = 0.0;
@@ -867,8 +874,21 @@
     const height = currentImageData.height;
     const data = currentImageData.data;
 
-    // 2. High-performance single-pass unified pipeline for standard 1080p and high-res images
-    if (enableCLAHE && enableSauvola && width >= 1000 && height >= 700) {
+    // 2. Quick Dark-Mode polarity check (sub-millisecond border scan)
+    let fastBorderSum = 0;
+    let fastBorderCount = 0;
+    const bStep = Math.max(1, (width / 40) | 0);
+    for (let x = 0; x < width; x += bStep) {
+      const iTop = x << 2;
+      const iBot = ((height - 1) * width + x) << 2;
+      fastBorderSum += ((data[iTop] * 77 + data[iTop + 1] * 150 + data[iTop + 2] * 29 + 128) >> 8);
+      fastBorderSum += ((data[iBot] * 77 + data[iBot + 1] * 150 + data[iBot + 2] * 29 + 128) >> 8);
+      fastBorderCount += 2;
+    }
+    const fastIsDarkMode = (fastBorderSum / (fastBorderCount || 1)) < 110;
+
+    // 3. High-performance single-pass unified pipeline for standard 1080p and high-res light images
+    if (enableCLAHE && enableSauvola && !fastIsDarkMode && width >= 1000 && height >= 700) {
       const tilesX = options.tilesX || 8;
       const tilesY = options.tilesY || 8;
       const clipLimit = typeof options.clipLimit === 'number' ? options.clipLimit : 2.5;
@@ -1113,6 +1133,73 @@
     };
   }
 
+  /**
+   * Neural-OCR-Friendly Image Preparation (No 1-bit hard binarization!)
+   * Mode 'color': preserves RGB stroke anti-aliasing while correcting tilt > 2.0 deg
+   * Mode 'clahe': smooth CLAHE contrast normalization (grayscale RGBA, handles dark mode & glare)
+   * Mode 'inverted': inverted smooth contrast for light-on-dark UI / colored card rescue
+   */
+  function prepareImageDataForOcr(imageData, mode = 'color') {
+    const { data, width, height } = imageData;
+    const enableSkew = true;
+    const skewAngle = enableSkew ? detectSkewAngle(imageData, { maxAngle: 25, angleStep: 0.5 }) : 0;
+
+    if (mode === 'color') {
+      if (Math.abs(skewAngle) > 2.0) {
+        const rotated = applyAffineRotation(imageData, skewAngle, { bgColor: 255 });
+        return { imageData: rotated, skewAngle, mode };
+      }
+      return { imageData, skewAngle: 0, mode };
+    }
+
+    let lum = extractLuminance(imageData);
+    lum.width = width;
+    lum.height = height;
+
+    // Auto-invert if dark-mode or explicit 'inverted' mode requested
+    if (mode === 'inverted') {
+      const inv = new Uint8Array(lum.length);
+      for (let i = 0; i < lum.length; i++) inv[i] = 255 - lum[i];
+      inv.width = width;
+      inv.height = height;
+      lum = inv;
+    } else {
+      let bSum = 0, bCnt = 0;
+      const step = Math.max(1, (width / 40) | 0);
+      for (let x = 0; x < width; x += step) {
+        bSum += lum[x] + lum[(height - 1) * width + x];
+        bCnt += 2;
+      }
+      if ((bSum / (bCnt || 1)) < 110) {
+        const inv = new Uint8Array(lum.length);
+        for (let i = 0; i < lum.length; i++) inv[i] = 255 - lum[i];
+        inv.width = width;
+        inv.height = height;
+        lum = inv;
+      }
+    }
+
+    // Apply smooth CLAHE without destructive hard Sauvola binarization
+    const eqLum = applyCLAHE(lum, { tilesX: 8, tilesY: 8, clipLimit: 2.0, returnLumOnly: true });
+    let finalLum = eqLum;
+    if (Math.abs(skewAngle) > 2.0) {
+      finalLum = applyAffineRotation(eqLum, skewAngle, { bgColor: 255 });
+    }
+
+    const outData = new Uint8ClampedArray(width * height * 4);
+    const out32 = new Uint32Array(outData.buffer);
+    for (let i = 0; i < finalLum.length; i++) {
+      const val = finalLum[i];
+      out32[i] = 0xFF000000 | (val << 16) | (val << 8) | val;
+    }
+
+    return {
+      imageData: { data: outData, width, height },
+      skewAngle,
+      mode
+    };
+  }
+
   return {
     createImageDataBuffer,
     extractLuminance,
@@ -1122,6 +1209,7 @@
     detectSkewAngle,
     applyAffineRotation,
     applySkewCorrection,
-    preprocessImagePipeline
+    preprocessImagePipeline,
+    prepareImageDataForOcr
   };
 });

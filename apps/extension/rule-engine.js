@@ -239,6 +239,11 @@
 
     if (!hasLetters || !hasDigits) return false;
 
+    // Suppress natural English prose / CamelCase titles concatenated by OCR (e.g. "QuarterlyProductRoadmap2027")
+    if (/[a-z]{6,}/.test(token) && /^[A-Za-z]+[A-Z]?\d{0,4}$/.test(token)) {
+      return false;
+    }
+
     const entropy = calculateShannonEntropy(token);
     return entropy >= entropyThreshold;
   }
@@ -393,7 +398,7 @@
       category: 'AI_API_KEY',
       risk: 'CRITICAL',
       confidence: 100.0,
-      pattern: /\bsk-(?!ant-)(?:proj-|admin-)?[a-zA-Z0-9_-]{32,128}\b/g,
+      pattern: /\bsk-(?!ant-)(?:(?:proj-|admin-|svcacct-)[a-zA-Z0-9_-]{12,160}|[a-zA-Z0-9_-]{32,128})\b/g,
       label: '[OPENAI_API_KEY_REDACTED]',
       requiresProximity: false,
       screenMarker: 'sk-'
@@ -592,7 +597,7 @@
       category: 'FINANCIAL_PII',
       risk: 'CRITICAL',
       confidence: 99.9,
-      pattern: /\b(?:\d[ -]*?){13,19}\b/g,
+      pattern: /(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/g,
       label: '[CREDIT_CARD_REDACTED]',
       requiresProximity: false,
       needsDigits: true,
@@ -608,11 +613,11 @@
       category: 'FINANCIAL_PII',
       risk: 'CRITICAL',
       confidence: 99.5,
-      pattern: /\b(?:CVV|CVC|CID|Security Code)\s*[:=]?\s*(\d{3,4})\b/gi,
+      pattern: /(?<![a-zA-Z])(?:CVV|CVC|CID|CVV2|CVC2|Security\s*Code)\s*[:=#\-]?\s*(\d{3,4})(?!\d)/gi,
       label: 'CVV: [CVV_REDACTED]',
       requiresProximity: true,
       needsDigits: true,
-      proximityKeywords: ['card', 'visa', 'mastercard', 'payment', 'credit', 'debit', 'exp', 'valid', 'cvv', 'cvc']
+      proximityKeywords: ['card', 'visa', 'mastercard', 'payment', 'credit', 'debit', 'exp', 'valid', 'thru', 'cvv', 'cvc']
     },
     {
       id: 'CARD_EXPIRY',
@@ -620,11 +625,11 @@
       category: 'FINANCIAL_PII',
       risk: 'HIGH',
       confidence: 99.0,
-      pattern: /\b(?:VALID THRU|EXP|EXPIRES|EXPIRY)\s*[:=]?\s*(\d{2}[\/\-]\d{2,4})\b/gi,
+      pattern: /(?<![a-zA-Z])(?:VALID\s*THRU|VALID\s*UNTIL|EXPIRES|EXPIRY|EXP)\s*[:=#\-]?\s*(\d{2}[\/\-]\d{2,4})(?!\d)/gi,
       label: 'EXP: [EXPIRY_REDACTED]',
       requiresProximity: true,
       needsDigits: true,
-      proximityKeywords: ['card', 'visa', 'mastercard', 'payment', 'credit', 'debit', 'thru', 'valid', 'exp']
+      proximityKeywords: ['card', 'visa', 'mastercard', 'payment', 'credit', 'debit', 'thru', 'valid', 'exp', 'cvv', 'cvc']
     },
     {
       id: 'IBAN_NUMBER',
@@ -706,7 +711,7 @@
       category: 'GOVERNMENT_ID',
       risk: 'CRITICAL',
       confidence: 99.8,
-      pattern: /\b[2-9]{1}\d{3}\s?\d{4}\s?\d{4}\b/g,
+      pattern: /(?<!\d)[2-9]{1}\d{3}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/g,
       label: '[AADHAAR_NUMBER_REDACTED]',
       requiresProximity: false,
       needsDigits: true,
@@ -721,7 +726,7 @@
       category: 'GOVERNMENT_ID',
       risk: 'CRITICAL',
       confidence: 99.5,
-      pattern: /\b[A-Z]{5}[0-9]{4}[A-Z]{1}\b/g,
+      pattern: /(?<![A-Za-z0-9])[A-Z]{5}[0-9]{4}[A-Z]{1}(?=$|[^A-Za-z0-9]|(?:AADHAAR|UID|DOB|PAN|VALID|EXP|CVV|CVC|ID|NAME|NO))/g,
       label: '[PAN_CARD_REDACTED]',
       requiresProximity: false,
       needsUpper: true
@@ -1072,13 +1077,30 @@
       .replace(/[\u201C\u201D]/g, '"')
       .replace(/[\u2018\u2019]/g, "'");
 
-    // 2. Token prefix delimiter repair (e.g. "sk _ proj _" -> "sk-proj-", "ghp _ " -> "ghp_")
+    // 2. Token prefix delimiter & URI scheme repair (e.g. "sk _ proj _" -> "sk-proj-", "postgresql : // " -> "postgresql://")
     text = text
+      .replace(/(?<![a-zA-Z])[sS][kK][\s_.:-]*(proj|admin|svcacct)[\s_.:-]+([a-zA-Z0-9_+/-]{12,})/g, (_, kind, rest) => `sk-${kind.toLowerCase()}-${rest.replace(/\+/g, 'f').replace(/\//g, '7')}`)
+      .replace(/(?<![a-zA-Z])[sS][kK]-(?!ant-)([a-zA-Z0-9_-]{32,128})(?!\w)/g, (m, body) => (/[0-9]/.test(body) && /[a-z]/.test(body)) ? `sk-${body}` : m)
       .replace(/\b(sk|pplx|hf|r8|pcsk)[\s_.:-]+(proj|admin|[a-zA-Z0-9]{8,})/gi, '$1-$2')
       .replace(/\b(ghp|gho|ghu|ghs|ghr|dckr_pat|glpat|npm)[\s_.:-]+([a-zA-Z0-9]{10,})/gi, '$1_$2')
-      .replace(/\bAKIA[\s:_-]*([0-9A-Z]{16})\b/g, 'AKIA$1');
+      .replace(/\b(AKIA|ASIA|ABIA|ACCA)([0-9A-Z\/]{16})(?![a-zA-Z0-9])/g, (_, prefix, body) => `${prefix}${body.replace(/\//g, '7')}`)
+      .replace(/\bAKIA[\s:_-]*([0-9A-Z]{16})\b/g, 'AKIA$1')
+      .replace(/\b(postgresql|postgres|mysql|mongodb(?:\+srv)?|redis|rediss|oracle|mssql|snowflake)\s*:\s*\/\/\s*/gi, '$1://');
 
-    // 3. Payment Card OCR Disambiguation (13-19 digits, letters O/o/I/l/S/B/Z)
+    if (/(?:visa|mastercard|amex|credit|debit|valid\s*thru|card|payment|\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{3,4})/i.test(text)) {
+      text = text.replace(/(?<![a-zA-Z])C(?:VV|W)(?=\s*[:=#\-]?\s*\d{3,4}(?!\d))/gi, 'CVV');
+    }
+
+    // 3. Payment Card OCR Disambiguation (13-19 digits, including stacked newline 4-digit card blocks)
+    text = text.replace(/\b([0-9OoIlSBZ]{4})\s*[\r\n]+\s*([0-9OoIlSBZ]{4})\s*[\r\n]+\s*([0-9OoIlSBZ]{4})\s*[\r\n]+\s*([0-9OoIlSBZ]{3,4})\b/g, (match, a, b, c, d) => {
+      const fix = s => s.replace(/[Oo]/g, '0').replace(/[Il]/g, '1').replace(/[Ss]/g, '5').replace(/B/g, '8').replace(/[Zz]/g, '2');
+      const candidate = fix(a + b + c + d);
+      if (/^\d{15,16}$/.test(candidate) && validateLuhn(candidate)) {
+        return candidate;
+      }
+      return match;
+    });
+
     text = text.replace(/\b([0-9OoIlSBZ][0-9OoIlSBZ\s-]{11,21}[0-9OoIlSBZ])\b/g, (match) => {
       const cleaned = match.replace(/[\s-]/g, '');
       if (cleaned.length < 13 || cleaned.length > 19) return match;
@@ -1094,7 +1116,16 @@
       return match;
     });
 
-    // 4. Aadhaar Card OCR Disambiguation (12 digits, letters O/o/I/l)
+    // 4. Aadhaar Card OCR Disambiguation (12 digits across space/hyphen/newline, letters O/o/I/l)
+    text = text.replace(/\b([2-9OoIl][0-9OoIl]{3})\s*[\r\n]+\s*([0-9OoIl]{4})\s*[\r\n]+\s*([0-9OoIl]{4})\b/g, (match, a, b, c) => {
+      const fix = s => s.replace(/[Oo]/g, '0').replace(/[Il]/g, '1');
+      const candidate = fix(a + b + c);
+      if (/^[2-9]\d{11}$/.test(candidate) && validateVerhoeff(candidate)) {
+        return candidate;
+      }
+      return match;
+    });
+
     text = text.replace(/\b([0-9OoIl][0-9OoIl\s-]{10,14}[0-9OoIl])\b/g, (match) => {
       const cleaned = match.replace(/[\s-]/g, '');
       if (cleaned.length !== 12) return match;
