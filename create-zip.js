@@ -1,7 +1,8 @@
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
-// Pure Node.js zip file builder (no external dependencies)
+// Pure Node.js Deflate zip file builder (compact ~34MB package including ONNX models)
 function createZip(sourceDir, outputFile) {
   const files = [];
 
@@ -32,25 +33,30 @@ function createZip(sourceDir, outputFile) {
   files.forEach(f => {
     const nameBuffer = Buffer.from(f.relPath, 'utf8');
     const crc = crc32(f.data);
-    const size = f.data.length;
+    const uncompressedSize = f.data.length;
+    const compressedData = zlib.deflateRawSync(f.data, { level: 6 });
+    const useDeflate = compressedData.length < uncompressedSize;
+    const payload = useDeflate ? compressedData : f.data;
+    const method = useDeflate ? 8 : 0;
+    const compressedSize = payload.length;
 
     // Local file header
     const lh = Buffer.alloc(30 + nameBuffer.length);
-    lh.writeUInt32LE(0x04034b50, 0); // signature
-    lh.writeUInt16LE(20, 4); // version needed
-    lh.writeUInt16LE(0, 6); // flags
-    lh.writeUInt16LE(0, 8); // compression: 0 (store)
-    lh.writeUInt16LE(0, 10); // time
-    lh.writeUInt16LE(0, 12); // date
-    lh.writeUInt32LE(crc, 14); // crc32
-    lh.writeUInt32LE(size, 18); // compressed size
-    lh.writeUInt32LE(size, 22); // uncompressed size
+    lh.writeUInt32LE(0x04034b50, 0);
+    lh.writeUInt16LE(20, 4);
+    lh.writeUInt16LE(0, 6);
+    lh.writeUInt16LE(method, 8);
+    lh.writeUInt16LE(0, 10);
+    lh.writeUInt16LE(0, 12);
+    lh.writeUInt32LE(crc, 14);
+    lh.writeUInt32LE(compressedSize, 18);
+    lh.writeUInt32LE(uncompressedSize, 22);
     lh.writeUInt16LE(nameBuffer.length, 26);
     lh.writeUInt16LE(0, 28);
     nameBuffer.copy(lh, 30);
 
     localHeaders.push(lh);
-    localHeaders.push(f.data);
+    localHeaders.push(payload);
 
     // Central directory header
     const cd = Buffer.alloc(46 + nameBuffer.length);
@@ -58,12 +64,12 @@ function createZip(sourceDir, outputFile) {
     cd.writeUInt16LE(20, 4);
     cd.writeUInt16LE(20, 6);
     cd.writeUInt16LE(0, 8);
-    cd.writeUInt16LE(0, 10);
+    cd.writeUInt16LE(method, 10);
     cd.writeUInt16LE(0, 12);
     cd.writeUInt16LE(0, 14);
     cd.writeUInt32LE(crc, 16);
-    cd.writeUInt32LE(size, 20);
-    cd.writeUInt32LE(size, 24);
+    cd.writeUInt32LE(compressedSize, 20);
+    cd.writeUInt32LE(uncompressedSize, 24);
     cd.writeUInt16LE(nameBuffer.length, 28);
     cd.writeUInt16LE(0, 30);
     cd.writeUInt16LE(0, 32);
@@ -73,7 +79,7 @@ function createZip(sourceDir, outputFile) {
     nameBuffer.copy(cd, 46);
 
     cdHeaders.push(cd);
-    offset += lh.length + f.data.length;
+    offset += lh.length + compressedSize;
   });
 
   const cdBuffer = Buffer.concat(cdHeaders);
@@ -93,7 +99,7 @@ function createZip(sourceDir, outputFile) {
 
   const finalZip = Buffer.concat([...localHeaders, cdBuffer, eocd]);
   fs.writeFileSync(outputFile, finalZip);
-  console.log(`Created clean zip ${outputFile} (${finalZip.length} bytes, ${files.length} files)`);
+  console.log(`Created clean compressed zip ${outputFile} (${finalZip.length} bytes, ${files.length} files)`);
 }
 
 // CRC32 Helper
@@ -113,7 +119,7 @@ function crc32(buf) {
   return (crc ^ (-1)) >>> 0;
 }
 
-// Sync latest scripts to extension directory
+// Sync latest scripts and ONNX models to extension directory
 try {
   const syncFiles = [
     'image-pipeline.js',
@@ -128,6 +134,14 @@ try {
   syncFiles.forEach(f => {
     const src = path.join(__dirname, 'public', f);
     const dst = path.join(__dirname, 'apps', 'extension', f);
+    if (fs.existsSync(src)) fs.copyFileSync(src, dst);
+  });
+
+  const extModelsDir = path.join(__dirname, 'apps', 'extension', 'models');
+  if (!fs.existsSync(extModelsDir)) fs.mkdirSync(extModelsDir, { recursive: true });
+  ['ch_PP-OCRv4_det_infer.onnx', 'ch_PP-OCRv4_rec_infer.onnx', 'ppocr_keys_v1.txt'].forEach(m => {
+    const src = path.join(__dirname, 'public', 'models', m);
+    const dst = path.join(extModelsDir, m);
     if (fs.existsSync(src)) fs.copyFileSync(src, dst);
   });
 } catch (e) {
